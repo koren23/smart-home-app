@@ -46,13 +46,14 @@ class RoomWidgetProvider : AppWidgetProvider() {
         val views = RemoteViews(context.packageName, R.layout.room_widget)
         val rooms = loadRooms(context)
 
+        // Tapping anywhere that isn't an arrow or a device (header, gaps, background) opens the app.
+        views.setOnClickPendingIntent(R.id.widget_root, openSelf(context, id * 10 + 9))
         views.setOnClickPendingIntent(R.id.btn_prev, navIntent(context, id, ACTION_PREV))
         views.setOnClickPendingIntent(R.id.btn_next, navIntent(context, id, ACTION_NEXT))
 
         if (rooms.length() == 0) {
             views.setViewVisibility(R.id.grid, View.GONE)
             views.setViewVisibility(R.id.empty_text, View.VISIBLE)
-            views.setOnClickPendingIntent(R.id.widget_root, openSelf(context, id * 10 + 9))
             manager.updateAppWidget(id, views)
             return
         }
