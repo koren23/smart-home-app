@@ -1,0 +1,149 @@
+package com.koren.smart_home_hub
+
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.Context
+import android.content.Intent
+import android.view.View
+import android.widget.RemoteViews
+import es.antonborri.home_widget.HomeWidgetPlugin
+import org.json.JSONArray
+
+/**
+ * Home-screen widget: shows one room's devices (up to 4); ‹ › cycle rooms.
+ * Room data comes from Flutter (lib/widget_sync.dart) via home_widget prefs.
+ */
+class RoomWidgetProvider : AppWidgetProvider() {
+
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        for (id in ids) render(context, manager, id)
+    }
+
+    override fun onReceive(context: Context, intent: Intent) {
+        super.onReceive(context, intent)
+        val delta = when (intent.action) {
+            ACTION_PREV -> -1
+            ACTION_NEXT -> 1
+            else -> return
+        }
+        val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1)
+        if (id == -1) return
+        val count = loadRooms(context).length().coerceAtLeast(1)
+        val prefs = state(context)
+        val next = Math.floorMod(prefs.getInt(key(id), 0) + delta, count)
+        prefs.edit().putInt(key(id), next).apply()
+        render(context, AppWidgetManager.getInstance(context), id)
+    }
+
+    override fun onDeleted(context: Context, ids: IntArray) {
+        val edit = state(context).edit()
+        for (id in ids) edit.remove(key(id))
+        edit.apply()
+    }
+
+    private fun render(context: Context, manager: AppWidgetManager, id: Int) {
+        val views = RemoteViews(context.packageName, R.layout.room_widget)
+        val rooms = loadRooms(context)
+
+        views.setOnClickPendingIntent(R.id.btn_prev, navIntent(context, id, ACTION_PREV))
+        views.setOnClickPendingIntent(R.id.btn_next, navIntent(context, id, ACTION_NEXT))
+
+        if (rooms.length() == 0) {
+            views.setViewVisibility(R.id.grid, View.GONE)
+            views.setViewVisibility(R.id.empty_text, View.VISIBLE)
+            views.setOnClickPendingIntent(R.id.widget_root, openSelf(context, id * 10 + 9))
+            manager.updateAppWidget(id, views)
+            return
+        }
+        views.setViewVisibility(R.id.grid, View.VISIBLE)
+        views.setViewVisibility(R.id.empty_text, View.GONE)
+
+        val index = Math.floorMod(state(context).getInt(key(id), 0), rooms.length())
+        val room = rooms.getJSONObject(index)
+        val accent = room.getLong("accent").toInt()
+
+        views.setTextViewText(R.id.room_name, room.getString("name").uppercase())
+        views.setTextColor(R.id.room_name, accent)
+        views.setTextViewText(
+            R.id.room_dots,
+            (0 until rooms.length()).joinToString(" ") { if (it == index) "●" else "○" },
+        )
+
+        val devices = room.getJSONArray("devices")
+        for (i in 0 until 4) {
+            if (i >= devices.length()) {
+                views.setViewVisibility(CELLS[i], View.INVISIBLE)
+                continue
+            }
+            val d = devices.getJSONObject(i)
+            views.setViewVisibility(CELLS[i], View.VISIBLE)
+            views.setTextViewText(NAMES[i], d.getString("name"))
+            views.setImageViewResource(ICONS[i], iconFor(d.getString("icon")))
+            views.setInt(ICONS[i], "setColorFilter", accent)
+
+            val pkg = if (d.isNull("package")) null else d.getString("package")
+            val launch = pkg?.let { context.packageManager.getLaunchIntentForPackage(it) }
+            val requestCode = id * 10 + i
+            val pi = if (launch != null) {
+                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                PendingIntent.getActivity(context, requestCode, launch, FLAGS)
+            } else {
+                openSelf(context, requestCode) // not linked → open app to link it
+            }
+            views.setOnClickPendingIntent(CELLS[i], pi)
+        }
+        manager.updateAppWidget(id, views)
+    }
+
+    private fun navIntent(context: Context, id: Int, action: String): PendingIntent {
+        val intent = Intent(context, RoomWidgetProvider::class.java).apply {
+            this.action = action
+            putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+        }
+        val code = id * 10 + if (action == ACTION_PREV) 7 else 8
+        return PendingIntent.getBroadcast(context, code, intent, FLAGS)
+    }
+
+    private fun openSelf(context: Context, code: Int): PendingIntent {
+        val intent = Intent(context, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return PendingIntent.getActivity(context, code, intent, FLAGS)
+    }
+
+    private fun loadRooms(context: Context): JSONArray = try {
+        JSONArray(HomeWidgetPlugin.getData(context).getString("rooms", "[]") ?: "[]")
+    } catch (e: Exception) {
+        JSONArray()
+    }
+
+    private fun state(context: Context) =
+        context.getSharedPreferences("room_widget_state", Context.MODE_PRIVATE)
+
+    private fun key(id: Int) = "room_$id"
+
+    private fun iconFor(name: String) = when (name) {
+        "ac" -> R.drawable.wi_ac
+        "tv" -> R.drawable.wi_tv
+        "cast" -> R.drawable.wi_cast
+        "bulb" -> R.drawable.wi_bulb
+        "firetv" -> R.drawable.wi_firetv
+        "remote" -> R.drawable.wi_remote
+        "gate" -> R.drawable.wi_gate
+        "water" -> R.drawable.wi_water
+        "vacuum" -> R.drawable.wi_vacuum
+        "headphones" -> R.drawable.wi_headphones
+        "pc" -> R.drawable.wi_pc
+        else -> R.drawable.wi_remote
+    }
+
+    companion object {
+        private const val ACTION_PREV = "com.koren.smart_home_hub.ROOM_PREV"
+        private const val ACTION_NEXT = "com.koren.smart_home_hub.ROOM_NEXT"
+        private const val FLAGS = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        private val CELLS = intArrayOf(R.id.cell0, R.id.cell1, R.id.cell2, R.id.cell3)
+        private val ICONS = intArrayOf(R.id.icon0, R.id.icon1, R.id.icon2, R.id.icon3)
+        private val NAMES = intArrayOf(R.id.name0, R.id.name1, R.id.name2, R.id.name3)
+
+    }
+}

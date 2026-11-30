@@ -3,6 +3,7 @@ import 'package:installed_apps/installed_apps.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'devices.dart';
+import 'widget_sync.dart';
 
 class LinkedApp {
   final String package;
@@ -64,6 +65,7 @@ class LinkStore extends ChangeNotifier {
 
     loading = false;
     notifyListeners();
+    syncWidget(this);
   }
 
   String? _matchByLabel(AppTarget t, List<AppInfo> installed) {
@@ -81,6 +83,7 @@ class LinkStore extends ChangeNotifier {
     await prefs.setString('$_prefix${t.slot}', app.packageName);
     _links[t.slot] = LinkedApp(app.packageName, app.name, app.icon);
     notifyListeners();
+    syncWidget(this);
   }
 
   Future<bool> launch(AppTarget t) async {

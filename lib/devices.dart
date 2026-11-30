@@ -21,6 +21,7 @@ class Device {
   final String name;
   final String subtitle;
   final IconData icon;
+  final String widgetIcon; // drawable name suffix used by the home-screen widget
   final AppTarget primary;
   final AppTarget? secondary;
   final String? secondaryLabel;
@@ -29,6 +30,7 @@ class Device {
     required this.name,
     required this.subtitle,
     required this.icon,
+    required this.widgetIcon,
     required this.primary,
     this.secondary,
     this.secondaryLabel,
@@ -67,6 +69,7 @@ const rooms = <Room>[
         name: 'AC',
         subtitle: 'Air conditioner',
         icon: Icons.ac_unit_rounded,
+        widgetIcon: 'ac',
         primary: _smartLife,
         secondary: AppTarget(
           slot: 'ac_remote',
@@ -79,18 +82,21 @@ const rooms = <Room>[
         name: 'TV',
         subtitle: 'Room TV',
         icon: Icons.tv_rounded,
+        widgetIcon: 'tv',
         primary: _smartLife,
       ),
       Device(
         name: 'Streamer',
         subtitle: 'Room streamer',
         icon: Icons.cast_rounded,
+        widgetIcon: 'cast',
         primary: _smartLife,
       ),
       Device(
         name: 'RGB Lights',
         subtitle: 'Room LEDs',
         icon: Icons.lightbulb_rounded,
+        widgetIcon: 'bulb',
         primary: AppTarget(
           slot: 'techlife',
           appName: 'TechLife Pro',
@@ -108,6 +114,7 @@ const rooms = <Room>[
         name: 'Fire TV',
         subtitle: 'Living room TV',
         icon: Icons.live_tv_rounded,
+        widgetIcon: 'firetv',
         primary: AppTarget(
           slot: 'firetv',
           appName: 'Fire TV',
@@ -119,6 +126,7 @@ const rooms = <Room>[
         name: 'Yes',
         subtitle: 'Yes box remote',
         icon: Icons.settings_remote_rounded,
+        widgetIcon: 'remote',
         primary: AppTarget(
           slot: 'yes_remote',
           appName: 'שלט ליס',
@@ -136,6 +144,7 @@ const rooms = <Room>[
         name: 'Gate',
         subtitle: 'Home gate',
         icon: Icons.door_sliding_rounded,
+        widgetIcon: 'gate',
         primary: AppTarget(
           slot: 'palgate',
           appName: 'PalGate',
@@ -147,6 +156,7 @@ const rooms = <Room>[
         name: 'Water Heater',
         subtitle: 'Boiler',
         icon: Icons.water_drop_rounded,
+        widgetIcon: 'water',
         primary: AppTarget(
           slot: 'switcher',
           appName: 'Switcher',
@@ -157,6 +167,7 @@ const rooms = <Room>[
         name: 'Vacuum',
         subtitle: 'Robot cleaner',
         icon: Icons.cleaning_services_rounded,
+        widgetIcon: 'vacuum',
         primary: AppTarget(
           slot: 'roborock',
           appName: 'Roborock',
@@ -175,6 +186,7 @@ const rooms = <Room>[
         name: 'Anker',
         subtitle: 'Headphones',
         icon: Icons.headphones_rounded,
+        widgetIcon: 'headphones',
         primary: AppTarget(
           slot: 'soundcore',
           appName: 'Soundcore',
@@ -186,6 +198,7 @@ const rooms = <Room>[
         name: 'Sony',
         subtitle: 'Headphones',
         icon: Icons.headset_rounded,
+        widgetIcon: 'headphones',
         primary: AppTarget(
           slot: 'sony',
           appName: 'Sound Connect',
@@ -197,6 +210,7 @@ const rooms = <Room>[
         name: 'PC',
         subtitle: 'Link to Windows',
         icon: Icons.computer_rounded,
+        widgetIcon: 'pc',
         primary: AppTarget(
           slot: 'ltw',
           appName: 'Link to Windows',

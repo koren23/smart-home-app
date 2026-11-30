@@ -13,6 +13,9 @@ One Android dashboard for all my smart-home apps, grouped by room. Each tile nam
 - **Long-press** to link it to a different installed app (saved)
 - Tiles with no matching app show "Tap to link"
 
+## Home-screen widget
+Long-press your home screen → **Widgets** → **Smart Home Room**. It shows one room at a time; use **‹ ›** to switch rooms and tap a device to open its app. (Open the app once first so the widget knows which apps are linked.)
+
 ## Install
 Download the latest APK from [`apk/`](apk/) or the Releases page.
 
