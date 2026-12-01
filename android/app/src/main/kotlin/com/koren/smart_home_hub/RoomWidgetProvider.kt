@@ -29,7 +29,7 @@ class RoomWidgetProvider : AppWidgetProvider() {
         }
         val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1)
         if (id == -1) return
-        val count = loadRooms(context).length().coerceAtLeast(1)
+        val count = pages(loadRooms(context)).size.coerceAtLeast(1)
         val prefs = state(context)
         val next = Math.floorMod(prefs.getInt(key(id), 0) + delta, count)
         prefs.edit().putInt(key(id), next).apply()
@@ -51,7 +51,34 @@ class RoomWidgetProvider : AppWidgetProvider() {
         views.setOnClickPendingIntent(R.id.btn_prev, navIntent(context, id, ACTION_PREV))
         views.setOnClickPendingIntent(R.id.btn_next, navIntent(context, id, ACTION_NEXT))
 
-        if (rooms.length() == 0) {
+        val pages = pages(rooms)
+        if (pages.isEmpty()) {
+            views.setTextViewText(R.id.empty_text, "Open Smart Home once to set up the widget")
+            views.setViewVisibility(R.id.grid, View.GONE)
+            views.setViewVisibility(R.id.empty_text, View.VISIBLE)
+            manager.updateAppWidget(id, views)
+            return
+        }
+
+        val index = Math.floorMod(state(context).getInt(key(id), 0), pages.size)
+        val page = pages[index]
+        val room = rooms.getJSONObject(page.room)
+        val accent = room.getLong("accent").toInt()
+
+        val title = room.getString("name").uppercase()
+        views.setTextViewText(
+            R.id.room_name,
+            if (page.count > 1) "$title · ${page.page + 1}/${page.count}" else title,
+        )
+        views.setTextColor(R.id.room_name, accent)
+        views.setTextViewText(
+            R.id.room_dots,
+            (0 until rooms.length()).joinToString(" ") { if (it == page.room) "●" else "○" },
+        )
+
+        val all = room.getJSONArray("devices")
+        if (all.length() == 0) {
+            views.setTextViewText(R.id.empty_text, "No devices in this room")
             views.setViewVisibility(R.id.grid, View.GONE)
             views.setViewVisibility(R.id.empty_text, View.VISIBLE)
             manager.updateAppWidget(id, views)
@@ -60,24 +87,13 @@ class RoomWidgetProvider : AppWidgetProvider() {
         views.setViewVisibility(R.id.grid, View.VISIBLE)
         views.setViewVisibility(R.id.empty_text, View.GONE)
 
-        val index = Math.floorMod(state(context).getInt(key(id), 0), rooms.length())
-        val room = rooms.getJSONObject(index)
-        val accent = room.getLong("accent").toInt()
-
-        views.setTextViewText(R.id.room_name, room.getString("name").uppercase())
-        views.setTextColor(R.id.room_name, accent)
-        views.setTextViewText(
-            R.id.room_dots,
-            (0 until rooms.length()).joinToString(" ") { if (it == index) "●" else "○" },
-        )
-
-        val devices = room.getJSONArray("devices")
-        for (i in 0 until 4) {
-            if (i >= devices.length()) {
+        val start = page.page * PER_PAGE
+        for (i in 0 until PER_PAGE) {
+            if (start + i >= all.length()) {
                 views.setViewVisibility(CELLS[i], View.INVISIBLE)
                 continue
             }
-            val d = devices.getJSONObject(i)
+            val d = all.getJSONObject(start + i)
             views.setViewVisibility(CELLS[i], View.VISIBLE)
             views.setTextViewText(NAMES[i], d.getString("name"))
             views.setImageViewResource(ICONS[i], iconFor(d.getString("icon")))
@@ -95,6 +111,19 @@ class RoomWidgetProvider : AppWidgetProvider() {
             views.setOnClickPendingIntent(CELLS[i], pi)
         }
         manager.updateAppWidget(id, views)
+    }
+
+    /** One entry per widget "page": rooms with >4 devices span several pages. */
+    private data class Page(val room: Int, val page: Int, val count: Int)
+
+    private fun pages(rooms: JSONArray): List<Page> {
+        val out = mutableListOf<Page>()
+        for (r in 0 until rooms.length()) {
+            val n = rooms.getJSONObject(r).getJSONArray("devices").length()
+            val count = maxOf(1, (n + PER_PAGE - 1) / PER_PAGE)
+            for (p in 0 until count) out.add(Page(r, p, count))
+        }
+        return out
     }
 
     private fun navIntent(context: Context, id: Int, action: String): PendingIntent {
@@ -135,12 +164,18 @@ class RoomWidgetProvider : AppWidgetProvider() {
         "vacuum" -> R.drawable.wi_vacuum
         "headphones" -> R.drawable.wi_headphones
         "pc" -> R.drawable.wi_pc
+        "speaker" -> R.drawable.wi_speaker
+        "fan" -> R.drawable.wi_fan
+        "camera" -> R.drawable.wi_camera
+        "lock" -> R.drawable.wi_lock
+        "plug" -> R.drawable.wi_plug
         else -> R.drawable.wi_remote
     }
 
     companion object {
         private const val ACTION_PREV = "com.koren.smart_home_hub.ROOM_PREV"
         private const val ACTION_NEXT = "com.koren.smart_home_hub.ROOM_NEXT"
+        private const val PER_PAGE = 4
         private const val FLAGS = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         private val CELLS = intArrayOf(R.id.cell0, R.id.cell1, R.id.cell2, R.id.cell3)
         private val ICONS = intArrayOf(R.id.icon0, R.id.icon1, R.id.icon2, R.id.icon3)

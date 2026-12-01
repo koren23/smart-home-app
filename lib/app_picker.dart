@@ -27,14 +27,22 @@ class _AppPickerState extends State<_AppPicker> {
   List<AppInfo>? _apps;
   String _query = '';
 
+  // Installed apps are scanned once per session; later opens are instant.
+  static List<AppInfo>? _cache;
+
   @override
   void initState() {
     super.initState();
+    if (_cache != null) {
+      _apps = _cache;
+      return;
+    }
     InstalledApps.getInstalledApps(
       withIcon: true,
       detectPlatformType: false,
     ).then((apps) {
       apps.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+      _cache = apps;
       if (mounted) setState(() => _apps = apps);
     });
   }
